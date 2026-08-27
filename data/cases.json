@@ -1,0 +1,352 @@
+[
+  {
+    "case_id": "CASE-001",
+    "symptom": "PC in VLAN 10 gets IP address 192.168.10.5 via DHCP but cannot ping server 192.168.30.100 in VLAN 30. Gateway 192.168.10.1 responds to ping.",
+    "topology_note": "Three VLANs (10, 20, 30) connected via Layer 3 switch (MLS1). Router-on-a-stick not used. Server is in VLAN 30.",
+    "show_output": "show ip route:\nC 192.168.10.0/24 is directly connected, Vlan10\nC 192.168.20.0/24 is directly connected, Vlan20\n\nshow vlan brief:\nVLAN Name                 Status    Ports\n10   Sales                active    Fa0/1, Fa0/2\n20   HR                   active    Fa0/3, Fa0/4\n30   Servers              active    Fa0/5\n\nshow interfaces trunk:\nPort      Mode     Encapsulation  Status   Native vlan\nGi0/1     on       802.1q         trunking 1\n\nAllowed VLANs: 10,20",
+    "expected_fault": "Missing inter-VLAN route for VLAN 30. VLAN 30 not allowed on trunk link. SVI for VLAN 30 not configured or missing route.",
+    "osi_layer": "Layer 3",
+    "concept_tag": "Inter-VLAN Routing",
+    "severity": "High"
+  },
+  {
+    "case_id": "CASE-002",
+    "symptom": "PC0 configured with static IP 192.168.1.10/24 cannot ping default gateway 192.168.1.1. Link light is green on both ends.",
+    "topology_note": "PC0 connected to Switch1 Fa0/1. Switch1 uplink Gi0/1 to Router1 Gi0/0. Simple single-subnet topology.",
+    "show_output": "show interfaces Gi0/0:\nGigabitEthernet0/0 is administratively down, line protocol is down\n  Internet address is 192.168.1.1/24\n  MTU 1500 bytes, BW 1000000 Kbit\n\nshow ip interface brief:\nInterface          IP-Address      OK? Method Status                Protocol\nGi0/0              192.168.1.1     YES manual administratively down down",
+    "expected_fault": "Router interface Gi0/0 is administratively down. Needs 'no shutdown' command.",
+    "osi_layer": "Layer 1",
+    "concept_tag": "Interface Configuration",
+    "severity": "High"
+  },
+  {
+    "case_id": "CASE-003",
+    "symptom": "DHCP clients in VLAN 10 are not receiving IP addresses. DHCP server is on Router1 (192.168.10.1). Switch ports are up and active.",
+    "topology_note": "Router1 acts as DHCP server for VLAN 10. Switch1 connects PCs. No DHCP relay needed (server is on same subnet gateway).",
+    "show_output": "show ip dhcp pool:\nPool VLAN10_POOL:\n  Utilization mark (high/low): 100 / 0\n  Subnet size (first/next): 0 / 0\n  Total addresses: 253\n  Leased addresses: 0\n  Pending event: none\n  Default router: 192.168.10.1\n  DNS server: 8.8.8.8\n\nshow ip dhcp binding:\n(empty)\n\nshow run | section dhcp:\nip dhcp excluded-address 192.168.10.1 192.168.10.254\nip dhcp pool VLAN10_POOL\n network 192.168.10.0 255.255.255.0\n default-router 192.168.10.1\n dns-server 8.8.8.8",
+    "expected_fault": "DHCP excluded-address range covers entire subnet (192.168.10.1 to 192.168.10.254). No addresses available for clients.",
+    "osi_layer": "Layer 7",
+    "concept_tag": "DHCP",
+    "severity": "High"
+  },
+  {
+    "case_id": "CASE-004",
+    "symptom": "PC can ping 8.8.8.8 but cannot browse to www.cisco.com. Manual IP and gateway are correctly configured.",
+    "topology_note": "PC → Switch → Router → ISP. Router has NAT and default route configured. DNS should be provided to PC.",
+    "show_output": "PC> ipconfig:\n  IP Address: 192.168.1.10\n  Subnet Mask: 255.255.255.0\n  Default Gateway: 192.168.1.1\n  DNS Server: (blank)\n\nPC> nslookup www.cisco.com:\nDNS request timed out.",
+    "expected_fault": "DNS server not configured on the PC. PC can reach internet by IP but cannot resolve hostnames.",
+    "osi_layer": "Layer 7",
+    "concept_tag": "DNS",
+    "severity": "Medium"
+  },
+  {
+    "case_id": "CASE-005",
+    "symptom": "Internal hosts 192.168.1.0/24 cannot reach the internet. Pings to ISP router 203.0.113.1 from internal PCs fail, but pings from Router1's external interface succeed.",
+    "topology_note": "Router1 (Gi0/0: 192.168.1.1 internal, Gi0/1: 203.0.113.2 external) → ISP Router (203.0.113.1). NAT should be configured.",
+    "show_output": "show ip nat translations:\n(empty)\n\nshow ip nat statistics:\nTotal active translations: 0\nOutside interfaces: GigabitEthernet0/1\nInside interfaces:\n\nshow run | section nat:\nip nat outside source static 203.0.113.2 192.168.1.1\ninterface Gi0/1\n ip nat outside",
+    "expected_fault": "NAT inside interface not defined. Gi0/0 is missing 'ip nat inside' command. Also NAT rule is backwards — should use 'ip nat inside source' not 'ip nat outside source'.",
+    "osi_layer": "Layer 3",
+    "concept_tag": "NAT",
+    "severity": "High"
+  },
+  {
+    "case_id": "CASE-006",
+    "symptom": "PC1 (VLAN 10, 192.168.10.5) can ping PC2 (VLAN 10, 192.168.10.6) but cannot ping PC3 (VLAN 20, 192.168.20.5). All PCs have correct gateways.",
+    "topology_note": "Switch1 with VLAN 10 and VLAN 20. Router-on-a-stick via Gi0/0 with subinterfaces .10 and .20.",
+    "show_output": "show interfaces Gi0/0.10:\nGi0/0.10 is up, line protocol is up\n  Encapsulation 802.1Q, Vlan 10\n  Internet address is 192.168.10.1/24\n\nshow interfaces Gi0/0.20:\nGi0/0.20 is up, line protocol is up\n  Encapsulation 802.1Q, Vlan 10\n  Internet address is 192.168.20.1/24\n\nshow interfaces trunk:\nPort    Mode    Encapsulation  Status   Native\nFa0/24  on      802.1q         trunking 1\nAllowed VLANs: 10,20",
+    "expected_fault": "Subinterface Gi0/0.20 has wrong VLAN encapsulation — set to VLAN 10 instead of VLAN 20. Needs 'encapsulation dot1Q 20'.",
+    "osi_layer": "Layer 2",
+    "concept_tag": "Inter-VLAN Routing",
+    "severity": "High"
+  },
+  {
+    "case_id": "CASE-007",
+    "symptom": "Two PCs on the same switch and same VLAN cannot communicate. Both have link lights on. PC1: 192.168.1.10/24, PC2: 192.168.1.20/24.",
+    "topology_note": "PC1 on Fa0/1, PC2 on Fa0/2. Both assigned to VLAN 10 on Switch1.",
+    "show_output": "show vlan brief:\nVLAN Name              Status  Ports\n1    default           active  Fa0/3-24, Gi0/1-2\n10   Sales             active  Fa0/1\n20   HR                active  Fa0/2\n\nshow interfaces Fa0/1:\nFa0/1 is up, line protocol is up\n  Switchport mode: access\n  Access VLAN: 10\n\nshow interfaces Fa0/2:\nFa0/2 is up, line protocol is up\n  Switchport mode: access\n  Access VLAN: 20",
+    "expected_fault": "PC2 port Fa0/2 is assigned to VLAN 20 instead of VLAN 10. Both PCs must be in the same VLAN to communicate at Layer 2.",
+    "osi_layer": "Layer 2",
+    "concept_tag": "VLAN",
+    "severity": "Medium"
+  },
+  {
+    "case_id": "CASE-008",
+    "symptom": "PC receives DHCP address 169.254.x.x (APIPA) instead of expected 10.0.1.x range. DHCP server is on a different subnet behind Router1.",
+    "topology_note": "PC → Switch1 (VLAN 10) → Router1 (Gi0/0: 10.0.1.1) → Router2 (DHCP Server, pool for 10.0.1.0/24). Router1 needs DHCP relay.",
+    "show_output": "Router1# show run interface Gi0/0:\ninterface GigabitEthernet0/0\n ip address 10.0.1.1 255.255.255.0\n no shutdown\n\nRouter1# show ip helper-address:\n(no output)\n\nPC> ipconfig:\n  IP: 169.254.45.12\n  Mask: 255.255.0.0\n  Gateway: (blank)",
+    "expected_fault": "Missing 'ip helper-address' on Router1 Gi0/0 pointing to DHCP server. DHCP broadcasts are not being relayed across subnets.",
+    "osi_layer": "Layer 7",
+    "concept_tag": "DHCP",
+    "severity": "High"
+  },
+  {
+    "case_id": "CASE-009",
+    "symptom": "SSH connections to Router1 (192.168.1.1) are refused. Telnet works fine. Router should accept SSH from management VLAN.",
+    "topology_note": "Admin PC (192.168.1.100) → Switch → Router1. VTY lines should be configured for SSH.",
+    "show_output": "show ip ssh:\nSSH Disabled - version 1.99\n%SSH has not been enabled\n\nshow run | section line vty:\nline vty 0 4\n password cisco123\n login\n transport input telnet\n\nshow run | include hostname:\nhostname Router\n\nshow run | include crypto key:\n(no output)",
+    "expected_fault": "SSH not enabled. Missing: hostname (needs non-default), domain-name, crypto key generation, and 'transport input ssh' on VTY lines.",
+    "osi_layer": "Layer 7",
+    "concept_tag": "Remote Access",
+    "severity": "Medium"
+  },
+  {
+    "case_id": "CASE-010",
+    "symptom": "Hosts in 192.168.1.0/24 can reach 192.168.2.0/24 but not 192.168.3.0/24. All three subnets connected to Router1.",
+    "topology_note": "Router1: Gi0/0 (192.168.1.1/24), Gi0/1 (192.168.2.1/24), Gi0/2 (192.168.3.1/24). Gi0/2 connects to Switch3 with VLAN 30 hosts.",
+    "show_output": "show ip interface brief:\nInterface       IP-Address      OK? Method Status                Protocol\nGi0/0           192.168.1.1     YES manual up                    up\nGi0/1           192.168.2.1     YES manual up                    up\nGi0/2           192.168.3.1     YES manual up                    down\n\nshow interfaces Gi0/2:\nGi0/2 is up, line protocol is down\n  Internet address is 192.168.3.1/24\n  Last input never, output never",
+    "expected_fault": "Gi0/2 line protocol is down — likely cable issue, speed/duplex mismatch, or connected switch port is down. Physical or data link layer problem.",
+    "osi_layer": "Layer 1",
+    "concept_tag": "Interface Configuration",
+    "severity": "High"
+  },
+  {
+    "case_id": "CASE-011",
+    "symptom": "PC1 (192.168.1.10/24) and PC2 (192.168.1.20/24) on different switches cannot ping each other. Both can ping their default gateway.",
+    "topology_note": "PC1 → Switch1 Fa0/1 — trunk Gi0/1 → Gi0/1 Switch2 ← Fa0/1 PC2. Both PCs in VLAN 10.",
+    "show_output": "Switch1# show interfaces trunk:\nPort    Mode    Encapsulation  Status    Native\nGi0/1   on      802.1q         trunking  1\nAllowed VLANs: 1,10,20\n\nSwitch2# show interfaces trunk:\nPort    Mode    Encapsulation  Status    Native\nGi0/1   on      802.1q         trunking  99\nAllowed VLANs: 1,10,20\n\nSwitch1# show vlan brief:\n10   Sales    active    Fa0/1\n\nSwitch2# show vlan brief:\n10   Sales    active    Fa0/1",
+    "expected_fault": "Native VLAN mismatch on trunk link. Switch1 uses native VLAN 1, Switch2 uses native VLAN 99. This causes CDP errors and can drop traffic.",
+    "osi_layer": "Layer 2",
+    "concept_tag": "Trunk Configuration",
+    "severity": "High"
+  },
+  {
+    "case_id": "CASE-012",
+    "symptom": "Web server 192.168.10.100 is reachable from VLAN 10 but blocked from VLAN 20. No ACL was intentionally configured for this purpose.",
+    "topology_note": "Router1 with subinterfaces for VLAN 10 and VLAN 20. Web server in VLAN 10.",
+    "show_output": "show access-lists:\nExtended IP access list 101\n  10 deny ip 192.168.20.0 0.0.0.255 192.168.10.0 0.0.0.255\n  20 permit ip any any\n\nshow run interface Gi0/0.20:\ninterface GigabitEthernet0/0.20\n encapsulation dot1Q 20\n ip address 192.168.20.1 255.255.255.0\n ip access-group 101 in",
+    "expected_fault": "ACL 101 denies all traffic from VLAN 20 (192.168.20.0/24) to VLAN 10 (192.168.10.0/24). ACL is applied inbound on VLAN 20 subinterface.",
+    "osi_layer": "Layer 4",
+    "concept_tag": "ACL",
+    "severity": "Medium"
+  },
+  {
+    "case_id": "CASE-013",
+    "symptom": "Two routers connected via serial link cannot ping each other. Router1 serial shows up/up. Router2 serial shows up/up. Both have IP addresses configured.",
+    "topology_note": "Router1 Se0/0/0 (10.0.0.1/30) ←→ Se0/0/0 Router2 (10.0.0.3/30). Direct serial connection.",
+    "show_output": "Router1# show interfaces Se0/0/0:\nSerial0/0/0 is up, line protocol is up\n  Internet address is 10.0.0.1/30\n  Encapsulation HDLC\n\nRouter2# show interfaces Se0/0/0:\nSerial0/0/0 is up, line protocol is up\n  Internet address is 10.0.0.3/30\n  Encapsulation PPP\n\nRouter1# ping 10.0.0.2:\nSuccess rate is 0 percent",
+    "expected_fault": "Encapsulation mismatch. Router1 uses HDLC while Router2 uses PPP. Both ends must use the same Layer 2 encapsulation.",
+    "osi_layer": "Layer 2",
+    "concept_tag": "WAN Configuration",
+    "severity": "High"
+  },
+  {
+    "case_id": "CASE-014",
+    "symptom": "OSPF adjacency between Router1 and Router2 is stuck in INIT state. Both routers are on the same 10.0.0.0/24 segment.",
+    "topology_note": "Router1 (10.0.0.1/24) and Router2 (10.0.0.2/24) on same LAN. Both running OSPF process 1.",
+    "show_output": "Router1# show ip ospf neighbor:\nNeighbor ID  Pri  State     Dead Time  Address      Interface\n2.2.2.2       1   INIT/--   00:00:35   10.0.0.2     Gi0/0\n\nRouter1# show ip ospf interface Gi0/0:\nGi0/0 is up, line protocol is up\n  Internet Address 10.0.0.1/24, Area 0\n  Timer intervals: Hello 10, Dead 40\n\nRouter2# show ip ospf interface Gi0/0:\nGi0/0 is up, line protocol is up\n  Internet Address 10.0.0.2/24, Area 1\n  Timer intervals: Hello 10, Dead 40",
+    "expected_fault": "OSPF area mismatch. Router1 is in Area 0 while Router2 is in Area 1. Both interfaces must be in the same OSPF area to form adjacency.",
+    "osi_layer": "Layer 3",
+    "concept_tag": "Routing (OSPF)",
+    "severity": "High"
+  },
+  {
+    "case_id": "CASE-015",
+    "symptom": "Static route configured on Router1 to reach 172.16.0.0/16 via Router2, but traffic is not being forwarded. Ping from Router1 to 172.16.1.1 fails.",
+    "topology_note": "Router1 (Gi0/0: 10.0.0.1/30) → Router2 (Gi0/0: 10.0.0.2/30, Gi0/1: 172.16.1.1/16). Router1 has static route.",
+    "show_output": "Router1# show ip route:\nC 10.0.0.0/30 is directly connected, Gi0/0\nS 172.16.0.0/16 [1/0] via 10.0.0.3\n\nRouter1# show run | include route:\nip route 172.16.0.0 255.255.0.0 10.0.0.3\n\nRouter1# ping 10.0.0.2:\nSuccess rate is 100 percent",
+    "expected_fault": "Static route points to wrong next-hop 10.0.0.3 instead of 10.0.0.2 (Router2's actual IP). The /30 subnet only has .1 and .2 as usable addresses.",
+    "osi_layer": "Layer 3",
+    "concept_tag": "Static Routing",
+    "severity": "High"
+  },
+  {
+    "case_id": "CASE-016",
+    "symptom": "Guest Wi-Fi users on VLAN 50 can access internal file server on VLAN 10. Guest network should be isolated from internal resources.",
+    "topology_note": "Wireless controller → Switch (VLAN 50 guest, VLAN 10 internal). Router provides inter-VLAN routing. No ACL configured for guest isolation.",
+    "show_output": "show access-lists:\n(no ACLs configured)\n\nshow ip route:\nC 192.168.10.0/24 is directly connected, Vlan10\nC 192.168.50.0/24 is directly connected, Vlan50\n\nshow vlan brief:\n10   Internal   active    Fa0/1-10\n50   Guest      active    Fa0/11-20",
+    "expected_fault": "No ACL configured to isolate guest VLAN 50 from internal VLAN 10. Security risk — guests can reach internal servers. Need ACL to deny VLAN 50 → VLAN 10 traffic.",
+    "osi_layer": "Layer 3",
+    "concept_tag": "Wireless Security",
+    "severity": "Critical"
+  },
+  {
+    "case_id": "CASE-017",
+    "symptom": "PC gets correct DHCP address 10.0.1.50/24 and can ping gateway 10.0.1.1, but DNS resolution fails for all domains. DHCP should provide DNS server.",
+    "topology_note": "PC → Switch → Router (DHCP server + gateway). Internal DNS server at 10.0.1.253.",
+    "show_output": "PC> ipconfig /all:\n  IP Address: 10.0.1.50\n  Subnet Mask: 255.255.255.0\n  Default Gateway: 10.0.1.1\n  DNS Server: 10.0.1.1\n\nshow run | section dhcp:\nip dhcp pool LAN_POOL\n network 10.0.1.0 255.255.255.0\n default-router 10.0.1.1\n dns-server 10.0.1.1\n\nPC> ping 10.0.1.253:\nSuccess rate is 100 percent",
+    "expected_fault": "DHCP pool has DNS server set to 10.0.1.1 (the router) instead of 10.0.1.253 (the actual DNS server). Router is not running DNS service.",
+    "osi_layer": "Layer 7",
+    "concept_tag": "DNS",
+    "severity": "Medium"
+  },
+  {
+    "case_id": "CASE-018",
+    "symptom": "Port security violation on Switch1 Fa0/1. PC1 was moved from Fa0/1 to Fa0/2, and a new PC was connected to Fa0/1. Fa0/1 is now err-disabled.",
+    "topology_note": "Switch1 with port security enabled on Fa0/1. Sticky MAC learning configured. Max MAC addresses: 1.",
+    "show_output": "show port-security interface Fa0/1:\nPort Security: Enabled\nPort Status: Secure-shutdown\nViolation Mode: Shutdown\nMaximum MAC Addresses: 1\nTotal MAC Addresses: 1\nSticky MAC Addresses: 1\nLast Source Address: 00AA.BB11.2233\nSecurity Violation Count: 1\n\nshow interfaces Fa0/1:\nFa0/1 is down (err-disabled)\n  Reason: psecure-violation",
+    "expected_fault": "Port security violation — new PC MAC address differs from sticky learned MAC. Port went to err-disabled state. Need to clear sticky MAC and reset port.",
+    "osi_layer": "Layer 2",
+    "concept_tag": "Port Security",
+    "severity": "Medium"
+  },
+  {
+    "case_id": "CASE-019",
+    "symptom": "EIGRP neighbors are not forming between Router1 and Router2 on the 10.0.0.0/24 segment. Both routers show no EIGRP neighbors.",
+    "topology_note": "Router1 (Gi0/0: 10.0.0.1/24) and Router2 (Gi0/0: 10.0.0.2/24) directly connected. Both running EIGRP.",
+    "show_output": "Router1# show ip eigrp neighbors:\n(empty)\n\nRouter1# show run | section eigrp:\nrouter eigrp 100\n network 10.0.0.0 0.0.0.255\n\nRouter2# show run | section eigrp:\nrouter eigrp 200\n network 10.0.0.0 0.0.0.255\n\nRouter1# show ip protocols:\nRouting Protocol is \"eigrp 100\"\n  AS: 100\n  K-values: K1=1, K2=0, K3=1, K4=0, K5=0",
+    "expected_fault": "EIGRP AS number mismatch. Router1 uses AS 100, Router2 uses AS 200. Both must use the same autonomous system number.",
+    "osi_layer": "Layer 3",
+    "concept_tag": "Routing (EIGRP)",
+    "severity": "High"
+  },
+  {
+    "case_id": "CASE-020",
+    "symptom": "PC in VLAN 10 can reach internet but gets very slow speeds. Duplex mismatch suspected between PC switch port and uplink.",
+    "topology_note": "PC → Switch Fa0/1 → Gi0/1 (trunk) → Router. Speed negotiation issues suspected.",
+    "show_output": "show interfaces Fa0/1:\nFa0/1 is up, line protocol is up\n  Full-duplex, 100Mb/s\n  Input errors: 0, CRC: 0, frame: 0\n  Output errors: 0, collisions: 0, late collisions: 0\n\nshow interfaces Gi0/1:\nGi0/1 is up, line protocol is up\n  Half-duplex, 1000Mb/s\n  Input errors: 1523, CRC: 0, frame: 0\n  Output errors: 245, collisions: 3420, late collisions: 1893",
+    "expected_fault": "Duplex mismatch on Gi0/1 trunk port — set to half-duplex causing collisions and late collisions. Should be full-duplex. High collision count confirms the mismatch.",
+    "osi_layer": "Layer 1",
+    "concept_tag": "Interface Configuration",
+    "severity": "Medium"
+  },
+  {
+    "case_id": "CASE-021",
+    "symptom": "NAT is configured and internal hosts can reach the internet, but external hosts cannot reach the internal web server 192.168.1.100 via public IP 203.0.113.10.",
+    "topology_note": "Router1 NAT: inside 192.168.1.0/24, outside 203.0.113.0/24. Static NAT should map 203.0.113.10 → 192.168.1.100.",
+    "show_output": "show ip nat translations:\nPro Inside global    Inside local     Outside local    Outside global\n--- 203.0.113.2      192.168.1.1      ---              ---\n\nshow run | section nat:\nip nat inside source list 1 interface Gi0/1 overload\naccess-list 1 permit 192.168.1.0 0.0.0.255\ninterface Gi0/0\n ip nat inside\ninterface Gi0/1\n ip nat outside",
+    "expected_fault": "No static NAT entry for the web server. Missing 'ip nat inside source static 192.168.1.100 203.0.113.10' to allow inbound connections to the web server.",
+    "osi_layer": "Layer 3",
+    "concept_tag": "NAT",
+    "severity": "High"
+  },
+  {
+    "case_id": "CASE-022",
+    "symptom": "STP is causing a port to be in blocking state that should be forwarding. VLAN 10 traffic takes a suboptimal path through the network.",
+    "topology_note": "Three switches in a triangle: SW1 ↔ SW2 ↔ SW3 ↔ SW1. SW1 should be root bridge for VLAN 10 but SW3 is elected root.",
+    "show_output": "SW1# show spanning-tree vlan 10:\nVLAN0010\n  Root ID    Priority  32778\n             Address   00AA.BB33.0001\n  Bridge ID  Priority  32778\n             Address   00AA.BB11.0001\n  Interface  Role  Sts   Cost\n  Fa0/1      Root  FWD   19\n  Fa0/2      Altn  BLK   19\n\nSW3# show spanning-tree vlan 10:\nVLAN0010\n  Root ID    Priority  32778\n             Address   00AA.BB33.0001\n  Bridge ID  Priority  32778\n             Address   00AA.BB33.0001\n             This bridge is the root",
+    "expected_fault": "Wrong root bridge elected. SW3 became root due to lowest MAC address. SW1 should be root — needs lower priority: 'spanning-tree vlan 10 priority 4096'.",
+    "osi_layer": "Layer 2",
+    "concept_tag": "STP",
+    "severity": "Medium"
+  },
+  {
+    "case_id": "CASE-023",
+    "symptom": "EtherChannel between Switch1 and Switch2 is not forming. Individual links are up but channel is down.",
+    "topology_note": "Switch1 Fa0/1-2 ↔ Fa0/1-2 Switch2. PAgP EtherChannel configured.",
+    "show_output": "Switch1# show etherchannel summary:\nGroup  Port-channel  Protocol    Ports\n1      Po1(SD)       PAgP        Fa0/1(I) Fa0/2(I)\n\nSwitch1# show run | section channel:\ninterface Fa0/1\n channel-group 1 mode desirable\ninterface Fa0/2\n channel-group 1 mode desirable\n\nSwitch2# show run | section channel:\ninterface Fa0/1\n channel-group 1 mode on\ninterface Fa0/2\n channel-group 1 mode on",
+    "expected_fault": "Channel mode mismatch. Switch1 uses PAgP 'desirable' but Switch2 uses 'on' (static). 'on' does not negotiate with PAgP. Both sides must use PAgP (desirable/auto) or both use 'on'.",
+    "osi_layer": "Layer 2",
+    "concept_tag": "EtherChannel",
+    "severity": "High"
+  },
+  {
+    "case_id": "CASE-024",
+    "symptom": "ACL permits HTTP traffic but web server is still unreachable from external network. Ping works fine.",
+    "topology_note": "External PC → Router1 (ACL on Gi0/1 inbound) → Web Server 192.168.1.100.",
+    "show_output": "show access-lists:\nExtended IP access list WEB_ACCESS\n  10 permit tcp any host 192.168.1.100 eq 80\n  20 deny ip any any\n\nshow run interface Gi0/1:\ninterface GigabitEthernet0/1\n ip address 203.0.113.1 255.255.255.0\n ip access-group WEB_ACCESS out",
+    "expected_fault": "ACL applied in wrong direction. WEB_ACCESS is applied 'out' on Gi0/1 (external) but should be applied 'in' to filter incoming traffic. Or should be applied inbound on the internal interface.",
+    "osi_layer": "Layer 4",
+    "concept_tag": "ACL",
+    "severity": "High"
+  },
+  {
+    "case_id": "CASE-025",
+    "symptom": "IPv6 hosts on the same LAN cannot communicate. Both have link-local and global unicast addresses configured. Router advertisements are working.",
+    "topology_note": "Two PCs on same switch, same VLAN. IPv6 enabled. Router sending RAs.",
+    "show_output": "PC1> ipv6 config:\n  Link-local: FE80::1\n  Global: 2001:DB8:1::10/64\n  Gateway: FE80::ROUTER\n\nPC2> ipv6 config:\n  Link-local: FE80::2\n  Global: 2001:DB8:2::20/64\n  Gateway: FE80::ROUTER\n\nPC1> ping 2001:DB8:2::20:\nDestination unreachable",
+    "expected_fault": "IPv6 subnet mismatch. PC1 is in 2001:DB8:1::/64 and PC2 is in 2001:DB8:2::/64. They are on different subnets despite being on the same physical LAN. Need same prefix on both.",
+    "osi_layer": "Layer 3",
+    "concept_tag": "IPv6",
+    "severity": "Medium"
+  },
+  {
+    "case_id": "CASE-026",
+    "symptom": "HSRP standby router is not taking over when the active router goes down. Both routers are in HSRP group 1.",
+    "topology_note": "Router1 (priority 110, active) and Router2 (priority 100, standby) sharing virtual IP 192.168.1.1 for VLAN 10 gateway.",
+    "show_output": "Router1# show standby:\nGi0/0 - Group 1\n  State is Active\n  Virtual IP address is 192.168.1.1\n  Priority 110\n  Preempt enabled\n\nRouter2# show standby:\nGi0/0 - Group 1\n  State is Init\n  Virtual IP address is 192.168.1.2\n  Priority 100\n  Preempt disabled",
+    "expected_fault": "Router2 HSRP virtual IP is wrong — set to 192.168.1.2 instead of 192.168.1.1. Both routers in HSRP group must share the same virtual IP address.",
+    "osi_layer": "Layer 3",
+    "concept_tag": "FHRP (HSRP)",
+    "severity": "High"
+  },
+  {
+    "case_id": "CASE-027",
+    "symptom": "Users in VLAN 10 report intermittent connectivity. Some hosts get duplicate IP addresses. Two devices have 192.168.10.50.",
+    "topology_note": "DHCP server on Router1 for VLAN 10 (192.168.10.0/24). A rogue device was manually configured with a static IP in the DHCP range.",
+    "show_output": "show ip dhcp binding:\nIP address     Client-ID        Lease expiration\n192.168.10.50  00AA.1122.3344   Aug 29 2026\n\nshow ip dhcp conflict:\nIP address   Detection method\n192.168.10.50  Gratuitous ARP\n\nshow ip dhcp pool:\nPool LAN:\n  Excluded: 192.168.10.1-192.168.10.10",
+    "expected_fault": "Duplicate IP conflict. A device with static IP 192.168.10.50 conflicts with a DHCP lease. The static IP 192.168.10.50 is within the DHCP range and not excluded.",
+    "osi_layer": "Layer 3",
+    "concept_tag": "DHCP",
+    "severity": "High"
+  },
+  {
+    "case_id": "CASE-028",
+    "symptom": "SNMP monitoring server cannot poll switch for interface statistics. SNMP community string was recently changed.",
+    "topology_note": "Monitoring server (192.168.1.200) → Switch1. SNMP v2c configured.",
+    "show_output": "show snmp community:\nCommunity name: NEWSTRING\n  Access: RO\n  ACL: 10\n\nshow access-list 10:\nStandard IP access list 10\n  10 permit 192.168.1.100\n\nshow snmp host:\n  192.168.1.200, community: OLDSTRING, type: trap",
+    "expected_fault": "Two issues: (1) SNMP ACL 10 permits only 192.168.1.100, not the monitoring server 192.168.1.200. (2) SNMP trap host still uses old community string 'OLDSTRING'.",
+    "osi_layer": "Layer 7",
+    "concept_tag": "Network Management",
+    "severity": "Low"
+  },
+  {
+    "case_id": "CASE-029",
+    "symptom": "Wireless clients can associate to the access point but get no IP address. Wired clients on the same VLAN work fine.",
+    "topology_note": "AP connected to Switch1 Fa0/10. VLAN 10 for wireless. DHCP from Router1. AP mode: autonomous.",
+    "show_output": "show interfaces Fa0/10:\nFa0/10 is up, line protocol is up\n  Switchport mode: access\n  Access VLAN: 1\n\nshow vlan brief:\n1    default    active   Fa0/10\n10   Wireless   active   Fa0/11-20\n\nshow ip dhcp binding:\n(multiple bindings for 192.168.10.x hosts on wired ports)",
+    "expected_fault": "AP switch port Fa0/10 is in VLAN 1 (default) instead of VLAN 10 (Wireless). Wireless clients are in wrong VLAN and can't reach DHCP server for VLAN 10.",
+    "osi_layer": "Layer 2",
+    "concept_tag": "Wireless",
+    "severity": "High"
+  },
+  {
+    "case_id": "CASE-030",
+    "symptom": "Router1 CPU usage is at 98%. Network is extremely slow. Router processes show high interrupt usage.",
+    "topology_note": "Router1 is core router with 4 interfaces. Recently added a new ACL for logging.",
+    "show_output": "show processes cpu sorted:\nCPU utilization five seconds: 98%\n  PID   Runtime   Process\n  152   89124     IP Input\n  48    5422      ARP Input\n\nshow access-lists:\nExtended IP access list 150\n  10 permit ip any any log\n  20 deny ip any any log\n\nshow interfaces:\nGi0/0: 45000 packets input, 0 drops\nGi0/1: 52000 packets input, 0 drops",
+    "expected_fault": "ACL with 'log' keyword on every entry is causing excessive CPU usage. The 'permit ip any any log' matches ALL traffic and generates log messages for every packet.",
+    "osi_layer": "Layer 3",
+    "concept_tag": "ACL",
+    "severity": "Critical"
+  },
+  {
+    "case_id": "CASE-031",
+    "symptom": "Branch office router cannot establish GRE tunnel with headquarters. Tunnel interface shows up/down.",
+    "topology_note": "HQ Router (tunnel source: 203.0.113.1) ↔ Internet ↔ Branch Router (tunnel source: 198.51.100.1). GRE tunnel configured.",
+    "show_output": "Branch# show interfaces Tunnel0:\nTunnel0 is up, line protocol is down\n  Internet address is 10.10.10.2/30\n  Tunnel source 198.51.100.1, destination 203.0.113.1\n  Tunnel protocol GRE\n\nBranch# show ip route:\nC 198.51.100.0/24 is directly connected, Gi0/1\nS 0.0.0.0/0 [1/0] via 198.51.100.254\n\nBranch# ping 203.0.113.1:\nSuccess rate is 0 percent\n\nHQ# show run interface Tunnel0:\ninterface Tunnel0\n ip address 10.10.10.1 255.255.255.252\n tunnel source 203.0.113.1\n tunnel destination 198.51.100.2",
+    "expected_fault": "Tunnel destination mismatch. HQ tunnel destination is 198.51.100.2 but Branch router's actual IP is 198.51.100.1. Also, Branch cannot ping HQ — check routing/firewall.",
+    "osi_layer": "Layer 3",
+    "concept_tag": "VPN/Tunneling",
+    "severity": "High"
+  },
+  {
+    "case_id": "CASE-032",
+    "symptom": "DHCP snooping is dropping legitimate DHCP offers. Clients cannot get IP addresses after enabling DHCP snooping on the switch.",
+    "topology_note": "Switch1 with DHCP snooping enabled. Router1 (DHCP server) connected on Gi0/1. PCs on Fa0/1-10.",
+    "show_output": "show ip dhcp snooping:\nDHCP snooping is enabled\nDHCP snooping is configured on following VLANs: 10\n\nshow ip dhcp snooping binding:\n(empty)\n\nshow interfaces Gi0/1:\nGi0/1 is up, line protocol is up\n  Trust: untrusted\n\nshow log:\n%DHCP_SNOOPING-5-DHCP_SNOOPING_UNTRUSTED_PORT: DHCP offer dropped on untrusted port Gi0/1",
+    "expected_fault": "DHCP server uplink port Gi0/1 is untrusted. DHCP snooping drops DHCP offers on untrusted ports. Need 'ip dhcp snooping trust' on Gi0/1.",
+    "osi_layer": "Layer 2",
+    "concept_tag": "DHCP Snooping",
+    "severity": "High"
+  },
+  {
+    "case_id": "CASE-033",
+    "symptom": "BGP session between Router1 and ISP router stays in Active state and never establishes.",
+    "topology_note": "Router1 (AS 65001, 203.0.113.2/30) ↔ ISP (AS 65000, 203.0.113.1/30). eBGP peering.",
+    "show_output": "Router1# show ip bgp summary:\nNeighbor        V  AS    MsgRcvd MsgSent State\n203.0.113.1     4  65000 0       0       Active\n\nRouter1# show run | section bgp:\nrouter bgp 65001\n neighbor 203.0.113.1 remote-as 65000\n neighbor 203.0.113.1 update-source Loopback0\n\nRouter1# show interfaces Loopback0:\nLoopback0 is up, line protocol is up\n  Internet address is 1.1.1.1/32",
+    "expected_fault": "BGP update-source is set to Loopback0 (1.1.1.1) but ISP expects connection from 203.0.113.2 (directly connected). Remove 'update-source Loopback0' for eBGP or ensure ISP peers with loopback.",
+    "osi_layer": "Layer 3",
+    "concept_tag": "Routing (BGP)",
+    "severity": "High"
+  },
+  {
+    "case_id": "CASE-034",
+    "symptom": "NTP synchronization is failing. Router clock shows wrong time. NTP server is reachable via ping.",
+    "topology_note": "Router1 → NTP server 10.0.1.253. Router should sync time for logging and certificates.",
+    "show_output": "show ntp status:\nClock is unsynchronized, stratum 16, no reference clock\n\nshow ntp associations:\n  address      ref clock     st  when  poll  reach  delay  offset  disp\n~10.0.1.253   .INIT.         16  -     64    0      0.00   0.00    15937\n\nshow access-list 50:\nStandard IP access list 50\n  10 deny 10.0.1.0 0.0.0.255\n\nshow run | include ntp:\nntp server 10.0.1.253\nntp access-group peer 50",
+    "expected_fault": "NTP access-group references ACL 50 which denies the 10.0.1.0/24 network — blocking the NTP server (10.0.1.253). ACL must permit the NTP server IP.",
+    "osi_layer": "Layer 7",
+    "concept_tag": "Network Management",
+    "severity": "Low"
+  },
+  {
+    "case_id": "CASE-035",
+    "symptom": "After configuring VTP, new VLANs created on VTP server switch are not propagating to client switches.",
+    "topology_note": "SW1 (VTP server) ↔ trunk ↔ SW2 (VTP client) ↔ trunk ↔ SW3 (VTP client). VTP domain: CORP.",
+    "show_output": "SW1# show vtp status:\nVTP Version: 2\nVTP Domain Name: CORP\nVTP Operating Mode: Server\nVTP Password: Set\nConfiguration Revision: 15\n\nSW2# show vtp status:\nVTP Version: 2\nVTP Domain Name: CORP\nVTP Operating Mode: Client\nVTP Password: Not Set\nConfiguration Revision: 3\n\nSW1# show vlan brief:\n10  Sales    active\n20  HR       active\n30  IT       active\n\nSW2# show vlan brief:\n10  Sales    active",
+    "expected_fault": "VTP password mismatch. SW1 has VTP password set but SW2 does not. VTP updates are rejected when passwords don't match. Set same password on all switches.",
+    "osi_layer": "Layer 2",
+    "concept_tag": "VTP",
+    "severity": "Medium"
+  }
+]

@@ -1,0 +1,9 @@
+# No external dependencies required beyond Python 3.8+ stdlib
+# All modules used are part of the Python standard library:
+# - json
+# - re
+# - os
+# - sys
+# - argparse
+# - dataclasses
+# - typing

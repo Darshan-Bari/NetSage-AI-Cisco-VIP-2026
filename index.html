@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="NetSage AI — AI-Assisted Network Troubleshooting Helper with Human Review. Diagnose Cisco Packet Tracer lab problems using AI-powered analysis.">
+    <title>NetSage AI — Network Troubleshooting Assistant</title>
+    <link rel="stylesheet" href="index.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<div class="app-container" id="app">
+
+    <!-- ═══ HEADER ═══ -->
+    <header class="app-header">
+        <div class="app-logo">
+            <div class="logo-icon">🔍</div>
+            <div class="logo-text">
+                <h1>NetSage AI</h1>
+                <span>AI Network Troubleshooting</span>
+            </div>
+        </div>
+        <div class="header-actions">
+            <div class="header-stats">
+                <div class="stat-pill">
+                    <span class="stat-dot green"></span>
+                    <span class="stat-value" id="totalCasesCount">0</span>
+                    <span>Cases</span>
+                </div>
+                <div class="stat-pill">
+                    <span class="stat-dot blue"></span>
+                    <span class="stat-value" id="reviewedCount">0</span>
+                    <span>Reviewed</span>
+                </div>
+                <div class="stat-pill">
+                    <span class="stat-dot orange"></span>
+                    <span class="stat-value" id="agreementRate">0%</span>
+                    <span>AI Agreement</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ═══ NAV TABS ═══ -->
+    <nav class="nav-tabs" id="navTabs">
+        <button class="nav-tab active" data-tab="cases" id="tabCases">
+            📋 Case Browser
+            <span class="tab-badge" id="casesBadge">0</span>
+        </button>
+        <button class="nav-tab" data-tab="diagnosis" id="tabDiagnosis">
+            🤖 AI Diagnosis
+        </button>
+        <button class="nav-tab" data-tab="analytics" id="tabAnalytics">
+            📊 Analytics
+        </button>
+        <button class="nav-tab" data-tab="ai-log" id="tabAiLog">
+            🛡️ Responsible AI Log
+            <span class="tab-badge" id="aiLogBadge">0</span>
+        </button>
+    </nav>
+
+    <!-- ═══ TAB: CASE BROWSER ═══ -->
+    <div class="tab-content active" id="tabContentCases">
+        <!-- Search & Filter -->
+        <div class="search-filter-bar">
+            <div class="search-input-wrapper">
+                <span class="search-icon">🔎</span>
+                <input type="text" class="search-input" id="searchInput" placeholder="Search cases by symptom, concept, or case ID...">
+            </div>
+            <select class="filter-select" id="filterLayer">
+                <option value="">All OSI Layers</option>
+                <option value="Layer 1">Layer 1</option>
+                <option value="Layer 2">Layer 2</option>
+                <option value="Layer 3">Layer 3</option>
+                <option value="Layer 4">Layer 4</option>
+                <option value="Layer 7">Layer 7</option>
+            </select>
+            <select class="filter-select" id="filterSeverity">
+                <option value="">All Severities</option>
+                <option value="Critical">Critical</option>
+                <option value="High">High</option>
+                <option value="Medium">Medium</option>
+                <option value="Low">Low</option>
+            </select>
+            <select class="filter-select" id="filterConcept">
+                <option value="">All Concepts</option>
+            </select>
+            <select class="filter-select" id="filterReview">
+                <option value="">All Review Status</option>
+                <option value="Accepted">Accepted</option>
+                <option value="Edited">Edited</option>
+                <option value="Rejected">Rejected</option>
+                <option value="Pending">Pending</option>
+            </select>
+        </div>
+
+        <!-- Cases Grid -->
+        <div class="cases-grid" id="casesGrid">
+            <!-- Populated by JS -->
+        </div>
+    </div>
+
+    <!-- ═══ TAB: AI DIAGNOSIS ═══ -->
+    <div class="tab-content" id="tabContentDiagnosis">
+        <div id="diagnosisContent">
+            <div class="no-selection" id="noCaseSelected">
+                <div class="ns-icon">🔬</div>
+                <h3>Select a Case to Diagnose</h3>
+                <p>Click on any case in the Case Browser tab to view its AI diagnosis, rule checker results, and perform human review.</p>
+            </div>
+
+            <div id="diagnosisActive" style="display:none;">
+                <!-- Case Header -->
+                <div class="glass-card" style="margin-bottom: var(--spacing-lg);">
+                    <div class="card-header">
+                        <div class="card-title">
+                            <span id="diagCaseId" class="case-id"></span>
+                            <span id="diagReviewStatus" class="review-status pending">Pending</span>
+                        </div>
+                        <span id="diagSeverity" class="case-severity"></span>
+                    </div>
+                    <p id="diagSymptom" style="color: var(--text-secondary); line-height: 1.6;"></p>
+                    <div style="margin-top: var(--spacing-md);">
+                        <span id="diagLayerTag" class="case-tag layer-tag"></span>
+                        <span id="diagConceptTag" class="case-tag concept-tag" style="margin-left: 6px;"></span>
+                    </div>
+                </div>
+
+                <!-- Diagnosis Layout -->
+                <div class="diagnosis-layout">
+                    <!-- Left Column: Show Output + Topology -->
+                    <div>
+                        <div class="glass-card" style="margin-bottom: var(--spacing-lg);">
+                            <div class="diagnosis-section">
+                                <h3>🌐 Topology Note</h3>
+                                <p id="diagTopology" style="color: var(--text-secondary); font-size: 0.9rem; line-height: 1.6;"></p>
+                            </div>
+                        </div>
+                        <div class="glass-card">
+                            <div class="diagnosis-section">
+                                <h3>💻 Show Command Output</h3>
+                                <div class="show-output-box" id="diagShowOutput"></div>
+                            </div>
+                        </div>
+
+                        <!-- Rule Checker Results -->
+                        <div class="glass-card" style="margin-top: var(--spacing-lg);">
+                            <div class="diagnosis-section">
+                                <h3>🔧 Rule Checker Results</h3>
+                                <div class="rule-results" id="diagRuleResults">
+                                    <!-- Populated by JS -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right Column: AI Diagnosis + Expected -->
+                    <div>
+                        <div class="glass-card" style="margin-bottom: var(--spacing-lg);">
+                            <div class="diagnosis-section">
+                                <h3>🤖 AI Diagnosis</h3>
+                                <div class="ai-result-box">
+                                    <div class="ai-field">
+                                        <div class="ai-field-label">Root Cause</div>
+                                        <div class="ai-field-value" id="aiRootCause"></div>
+                                    </div>
+                                    <div class="ai-field">
+                                        <div class="ai-field-label">Confidence</div>
+                                        <div id="aiConfidence" class="confidence-bar confidence-high">
+                                            <div class="confidence-track">
+                                                <div class="confidence-fill"></div>
+                                            </div>
+                                            <span class="confidence-label"></span>
+                                        </div>
+                                    </div>
+                                    <div class="ai-field">
+                                        <div class="ai-field-label">Evidence</div>
+                                        <ul class="evidence-list" id="aiEvidence"></ul>
+                                    </div>
+                                    <div class="ai-field">
+                                        <div class="ai-field-label">Next Command</div>
+                                        <div class="ai-field-value mono" id="aiNextCommand"></div>
+                                    </div>
+                                    <div class="ai-field">
+                                        <div class="ai-field-label">Fix Steps</div>
+                                        <ol class="fix-steps" id="aiFixSteps"></ol>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="glass-card">
+                            <div class="diagnosis-section">
+                                <h3>✅ Expected Fault</h3>
+                                <div class="ai-result-box">
+                                    <div class="ai-field-value" id="diagExpectedFault" style="line-height: 1.7;"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Human Review -->
+                <div class="review-panel">
+                    <h3 style="font-size: 1rem; font-weight: 700; margin-bottom: var(--spacing-lg); display: flex; align-items: center; gap: 8px;">
+                        👤 Human Review
+                    </h3>
+                    <div class="review-actions">
+                        <button class="review-btn accept" id="btnAccept" onclick="setReviewAction('Accepted')">
+                            ✅ Accept
+                        </button>
+                        <button class="review-btn edit" id="btnEdit" onclick="setReviewAction('Edited')">
+                            ✏️ Edit
+                        </button>
+                        <button class="review-btn reject" id="btnReject" onclick="setReviewAction('Rejected')">
+                            ❌ Reject
+                        </button>
+                    </div>
+                    <textarea class="review-notes" id="reviewNotes" placeholder="Add your review notes here... Explain why you accepted, edited, or rejected the AI diagnosis."></textarea>
+                    <button class="review-submit-btn" id="submitReview" onclick="submitReview()">
+                        💾 Save Review
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ TAB: ANALYTICS ═══ -->
+    <div class="tab-content" id="tabContentAnalytics">
+        <!-- Metric Cards -->
+        <div class="analytics-grid">
+            <div class="metric-card">
+                <div class="metric-value" id="metricTotal">0</div>
+                <div class="metric-label">Total Cases</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-value" id="metricAccepted">0</div>
+                <div class="metric-label">AI Accepted</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-value" id="metricEdited">0</div>
+                <div class="metric-label">AI Edited</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-value" id="metricRejected">0</div>
+                <div class="metric-label">AI Rejected</div>
+            </div>
+        </div>
+
+        <!-- Charts -->
+        <div class="charts-grid">
+            <div class="chart-container">
+                <div class="chart-title">📈 Issue Types Distribution</div>
+                <div class="chart-canvas-wrapper">
+                    <canvas id="chartIssueTypes"></canvas>
+                </div>
+            </div>
+            <div class="chart-container">
+                <div class="chart-title">🎯 Severity Distribution</div>
+                <div class="chart-canvas-wrapper">
+                    <canvas id="chartSeverity"></canvas>
+                </div>
+            </div>
+            <div class="chart-container">
+                <div class="chart-title">📊 OSI Layer Distribution</div>
+                <div class="chart-canvas-wrapper">
+                    <canvas id="chartLayers"></canvas>
+                </div>
+            </div>
+            <div class="chart-container">
+                <div class="chart-title">🤝 AI vs Human Agreement</div>
+                <div class="chart-canvas-wrapper">
+                    <canvas id="chartAgreement"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ TAB: RESPONSIBLE AI LOG ═══ -->
+    <div class="tab-content" id="tabContentAiLog">
+        <div class="glass-card" style="margin-bottom: var(--spacing-lg);">
+            <div class="card-header">
+                <div class="card-title">🛡️ Responsible AI Review Log</div>
+                <button class="review-submit-btn" id="exportLogBtn" onclick="exportAILog()">📥 Export Log</button>
+            </div>
+            <p style="color: var(--text-secondary); font-size: 0.9rem; line-height: 1.6;">
+                This log documents cases where the AI diagnosis was reviewed and corrected by a human. 
+                It demonstrates responsible AI practices by tracking where AI needed human oversight.
+            </p>
+        </div>
+
+        <div class="ai-log-list" id="aiLogList">
+            <!-- Populated by JS -->
+        </div>
+    </div>
+
+</div>
+
+<!-- Toast Container -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script src="app.js"></script>
+</body>
+</html>

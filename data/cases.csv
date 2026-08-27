@@ -1,0 +1,453 @@
+case_id,symptom,topology_note,show_output,expected_fault,osi_layer,concept_tag,severity
+CASE-001,PC in VLAN 10 gets IP address 192.168.10.5 via DHCP but cannot ping server 192.168.30.100 in VLAN 30. Gateway 192.168.10.1 responds to ping.,"Three VLANs (10, 20, 30) connected via Layer 3 switch (MLS1). Router-on-a-stick not used. Server is in VLAN 30.","show ip route:
+C 192.168.10.0/24 is directly connected, Vlan10
+C 192.168.20.0/24 is directly connected, Vlan20
+
+show vlan brief:
+VLAN Name                 Status    Ports
+10   Sales                active    Fa0/1, Fa0/2
+20   HR                   active    Fa0/3, Fa0/4
+30   Servers              active    Fa0/5
+
+show interfaces trunk:
+Port      Mode     Encapsulation  Status   Native vlan
+Gi0/1     on       802.1q         trunking 1
+
+Allowed VLANs: 10,20",Missing inter-VLAN route for VLAN 30. VLAN 30 not allowed on trunk link. SVI for VLAN 30 not configured or missing route.,Layer 3,Inter-VLAN Routing,High
+CASE-002,PC0 configured with static IP 192.168.1.10/24 cannot ping default gateway 192.168.1.1. Link light is green on both ends.,PC0 connected to Switch1 Fa0/1. Switch1 uplink Gi0/1 to Router1 Gi0/0. Simple single-subnet topology.,"show interfaces Gi0/0:
+GigabitEthernet0/0 is administratively down, line protocol is down
+  Internet address is 192.168.1.1/24
+  MTU 1500 bytes, BW 1000000 Kbit
+
+show ip interface brief:
+Interface          IP-Address      OK? Method Status                Protocol
+Gi0/0              192.168.1.1     YES manual administratively down down",Router interface Gi0/0 is administratively down. Needs 'no shutdown' command.,Layer 1,Interface Configuration,High
+CASE-003,DHCP clients in VLAN 10 are not receiving IP addresses. DHCP server is on Router1 (192.168.10.1). Switch ports are up and active.,Router1 acts as DHCP server for VLAN 10. Switch1 connects PCs. No DHCP relay needed (server is on same subnet gateway).,"show ip dhcp pool:
+Pool VLAN10_POOL:
+  Utilization mark (high/low): 100 / 0
+  Subnet size (first/next): 0 / 0
+  Total addresses: 253
+  Leased addresses: 0
+  Pending event: none
+  Default router: 192.168.10.1
+  DNS server: 8.8.8.8
+
+show ip dhcp binding:
+(empty)
+
+show run | section dhcp:
+ip dhcp excluded-address 192.168.10.1 192.168.10.254
+ip dhcp pool VLAN10_POOL
+ network 192.168.10.0 255.255.255.0
+ default-router 192.168.10.1
+ dns-server 8.8.8.8",DHCP excluded-address range covers entire subnet (192.168.10.1 to 192.168.10.254). No addresses available for clients.,Layer 7,DHCP,High
+CASE-004,PC can ping 8.8.8.8 but cannot browse to www.cisco.com. Manual IP and gateway are correctly configured.,PC → Switch → Router → ISP. Router has NAT and default route configured. DNS should be provided to PC.,"PC> ipconfig:
+  IP Address: 192.168.1.10
+  Subnet Mask: 255.255.255.0
+  Default Gateway: 192.168.1.1
+  DNS Server: (blank)
+
+PC> nslookup www.cisco.com:
+DNS request timed out.",DNS server not configured on the PC. PC can reach internet by IP but cannot resolve hostnames.,Layer 7,DNS,Medium
+CASE-005,"Internal hosts 192.168.1.0/24 cannot reach the internet. Pings to ISP router 203.0.113.1 from internal PCs fail, but pings from Router1's external interface succeed.","Router1 (Gi0/0: 192.168.1.1 internal, Gi0/1: 203.0.113.2 external) → ISP Router (203.0.113.1). NAT should be configured.","show ip nat translations:
+(empty)
+
+show ip nat statistics:
+Total active translations: 0
+Outside interfaces: GigabitEthernet0/1
+Inside interfaces:
+
+show run | section nat:
+ip nat outside source static 203.0.113.2 192.168.1.1
+interface Gi0/1
+ ip nat outside",NAT inside interface not defined. Gi0/0 is missing 'ip nat inside' command. Also NAT rule is backwards — should use 'ip nat inside source' not 'ip nat outside source'.,Layer 3,NAT,High
+CASE-006,"PC1 (VLAN 10, 192.168.10.5) can ping PC2 (VLAN 10, 192.168.10.6) but cannot ping PC3 (VLAN 20, 192.168.20.5). All PCs have correct gateways.",Switch1 with VLAN 10 and VLAN 20. Router-on-a-stick via Gi0/0 with subinterfaces .10 and .20.,"show interfaces Gi0/0.10:
+Gi0/0.10 is up, line protocol is up
+  Encapsulation 802.1Q, Vlan 10
+  Internet address is 192.168.10.1/24
+
+show interfaces Gi0/0.20:
+Gi0/0.20 is up, line protocol is up
+  Encapsulation 802.1Q, Vlan 10
+  Internet address is 192.168.20.1/24
+
+show interfaces trunk:
+Port    Mode    Encapsulation  Status   Native
+Fa0/24  on      802.1q         trunking 1
+Allowed VLANs: 10,20",Subinterface Gi0/0.20 has wrong VLAN encapsulation — set to VLAN 10 instead of VLAN 20. Needs 'encapsulation dot1Q 20'.,Layer 2,Inter-VLAN Routing,High
+CASE-007,"Two PCs on the same switch and same VLAN cannot communicate. Both have link lights on. PC1: 192.168.1.10/24, PC2: 192.168.1.20/24.","PC1 on Fa0/1, PC2 on Fa0/2. Both assigned to VLAN 10 on Switch1.","show vlan brief:
+VLAN Name              Status  Ports
+1    default           active  Fa0/3-24, Gi0/1-2
+10   Sales             active  Fa0/1
+20   HR                active  Fa0/2
+
+show interfaces Fa0/1:
+Fa0/1 is up, line protocol is up
+  Switchport mode: access
+  Access VLAN: 10
+
+show interfaces Fa0/2:
+Fa0/2 is up, line protocol is up
+  Switchport mode: access
+  Access VLAN: 20",PC2 port Fa0/2 is assigned to VLAN 20 instead of VLAN 10. Both PCs must be in the same VLAN to communicate at Layer 2.,Layer 2,VLAN,Medium
+CASE-008,PC receives DHCP address 169.254.x.x (APIPA) instead of expected 10.0.1.x range. DHCP server is on a different subnet behind Router1.,"PC → Switch1 (VLAN 10) → Router1 (Gi0/0: 10.0.1.1) → Router2 (DHCP Server, pool for 10.0.1.0/24). Router1 needs DHCP relay.","Router1# show run interface Gi0/0:
+interface GigabitEthernet0/0
+ ip address 10.0.1.1 255.255.255.0
+ no shutdown
+
+Router1# show ip helper-address:
+(no output)
+
+PC> ipconfig:
+  IP: 169.254.45.12
+  Mask: 255.255.0.0
+  Gateway: (blank)",Missing 'ip helper-address' on Router1 Gi0/0 pointing to DHCP server. DHCP broadcasts are not being relayed across subnets.,Layer 7,DHCP,High
+CASE-009,SSH connections to Router1 (192.168.1.1) are refused. Telnet works fine. Router should accept SSH from management VLAN.,Admin PC (192.168.1.100) → Switch → Router1. VTY lines should be configured for SSH.,"show ip ssh:
+SSH Disabled - version 1.99
+%SSH has not been enabled
+
+show run | section line vty:
+line vty 0 4
+ password cisco123
+ login
+ transport input telnet
+
+show run | include hostname:
+hostname Router
+
+show run | include crypto key:
+(no output)","SSH not enabled. Missing: hostname (needs non-default), domain-name, crypto key generation, and 'transport input ssh' on VTY lines.",Layer 7,Remote Access,Medium
+CASE-010,Hosts in 192.168.1.0/24 can reach 192.168.2.0/24 but not 192.168.3.0/24. All three subnets connected to Router1.,"Router1: Gi0/0 (192.168.1.1/24), Gi0/1 (192.168.2.1/24), Gi0/2 (192.168.3.1/24). Gi0/2 connects to Switch3 with VLAN 30 hosts.","show ip interface brief:
+Interface       IP-Address      OK? Method Status                Protocol
+Gi0/0           192.168.1.1     YES manual up                    up
+Gi0/1           192.168.2.1     YES manual up                    up
+Gi0/2           192.168.3.1     YES manual up                    down
+
+show interfaces Gi0/2:
+Gi0/2 is up, line protocol is down
+  Internet address is 192.168.3.1/24
+  Last input never, output never","Gi0/2 line protocol is down — likely cable issue, speed/duplex mismatch, or connected switch port is down. Physical or data link layer problem.",Layer 1,Interface Configuration,High
+CASE-011,PC1 (192.168.1.10/24) and PC2 (192.168.1.20/24) on different switches cannot ping each other. Both can ping their default gateway.,PC1 → Switch1 Fa0/1 — trunk Gi0/1 → Gi0/1 Switch2 ← Fa0/1 PC2. Both PCs in VLAN 10.,"Switch1# show interfaces trunk:
+Port    Mode    Encapsulation  Status    Native
+Gi0/1   on      802.1q         trunking  1
+Allowed VLANs: 1,10,20
+
+Switch2# show interfaces trunk:
+Port    Mode    Encapsulation  Status    Native
+Gi0/1   on      802.1q         trunking  99
+Allowed VLANs: 1,10,20
+
+Switch1# show vlan brief:
+10   Sales    active    Fa0/1
+
+Switch2# show vlan brief:
+10   Sales    active    Fa0/1","Native VLAN mismatch on trunk link. Switch1 uses native VLAN 1, Switch2 uses native VLAN 99. This causes CDP errors and can drop traffic.",Layer 2,Trunk Configuration,High
+CASE-012,Web server 192.168.10.100 is reachable from VLAN 10 but blocked from VLAN 20. No ACL was intentionally configured for this purpose.,Router1 with subinterfaces for VLAN 10 and VLAN 20. Web server in VLAN 10.,"show access-lists:
+Extended IP access list 101
+  10 deny ip 192.168.20.0 0.0.0.255 192.168.10.0 0.0.0.255
+  20 permit ip any any
+
+show run interface Gi0/0.20:
+interface GigabitEthernet0/0.20
+ encapsulation dot1Q 20
+ ip address 192.168.20.1 255.255.255.0
+ ip access-group 101 in",ACL 101 denies all traffic from VLAN 20 (192.168.20.0/24) to VLAN 10 (192.168.10.0/24). ACL is applied inbound on VLAN 20 subinterface.,Layer 4,ACL,Medium
+CASE-013,Two routers connected via serial link cannot ping each other. Router1 serial shows up/up. Router2 serial shows up/up. Both have IP addresses configured.,Router1 Se0/0/0 (10.0.0.1/30) ←→ Se0/0/0 Router2 (10.0.0.3/30). Direct serial connection.,"Router1# show interfaces Se0/0/0:
+Serial0/0/0 is up, line protocol is up
+  Internet address is 10.0.0.1/30
+  Encapsulation HDLC
+
+Router2# show interfaces Se0/0/0:
+Serial0/0/0 is up, line protocol is up
+  Internet address is 10.0.0.3/30
+  Encapsulation PPP
+
+Router1# ping 10.0.0.2:
+Success rate is 0 percent",Encapsulation mismatch. Router1 uses HDLC while Router2 uses PPP. Both ends must use the same Layer 2 encapsulation.,Layer 2,WAN Configuration,High
+CASE-014,OSPF adjacency between Router1 and Router2 is stuck in INIT state. Both routers are on the same 10.0.0.0/24 segment.,Router1 (10.0.0.1/24) and Router2 (10.0.0.2/24) on same LAN. Both running OSPF process 1.,"Router1# show ip ospf neighbor:
+Neighbor ID  Pri  State     Dead Time  Address      Interface
+2.2.2.2       1   INIT/--   00:00:35   10.0.0.2     Gi0/0
+
+Router1# show ip ospf interface Gi0/0:
+Gi0/0 is up, line protocol is up
+  Internet Address 10.0.0.1/24, Area 0
+  Timer intervals: Hello 10, Dead 40
+
+Router2# show ip ospf interface Gi0/0:
+Gi0/0 is up, line protocol is up
+  Internet Address 10.0.0.2/24, Area 1
+  Timer intervals: Hello 10, Dead 40",OSPF area mismatch. Router1 is in Area 0 while Router2 is in Area 1. Both interfaces must be in the same OSPF area to form adjacency.,Layer 3,Routing (OSPF),High
+CASE-015,"Static route configured on Router1 to reach 172.16.0.0/16 via Router2, but traffic is not being forwarded. Ping from Router1 to 172.16.1.1 fails.","Router1 (Gi0/0: 10.0.0.1/30) → Router2 (Gi0/0: 10.0.0.2/30, Gi0/1: 172.16.1.1/16). Router1 has static route.","Router1# show ip route:
+C 10.0.0.0/30 is directly connected, Gi0/0
+S 172.16.0.0/16 [1/0] via 10.0.0.3
+
+Router1# show run | include route:
+ip route 172.16.0.0 255.255.0.0 10.0.0.3
+
+Router1# ping 10.0.0.2:
+Success rate is 100 percent",Static route points to wrong next-hop 10.0.0.3 instead of 10.0.0.2 (Router2's actual IP). The /30 subnet only has .1 and .2 as usable addresses.,Layer 3,Static Routing,High
+CASE-016,Guest Wi-Fi users on VLAN 50 can access internal file server on VLAN 10. Guest network should be isolated from internal resources.,"Wireless controller → Switch (VLAN 50 guest, VLAN 10 internal). Router provides inter-VLAN routing. No ACL configured for guest isolation.","show access-lists:
+(no ACLs configured)
+
+show ip route:
+C 192.168.10.0/24 is directly connected, Vlan10
+C 192.168.50.0/24 is directly connected, Vlan50
+
+show vlan brief:
+10   Internal   active    Fa0/1-10
+50   Guest      active    Fa0/11-20",No ACL configured to isolate guest VLAN 50 from internal VLAN 10. Security risk — guests can reach internal servers. Need ACL to deny VLAN 50 → VLAN 10 traffic.,Layer 3,Wireless Security,Critical
+CASE-017,"PC gets correct DHCP address 10.0.1.50/24 and can ping gateway 10.0.1.1, but DNS resolution fails for all domains. DHCP should provide DNS server.",PC → Switch → Router (DHCP server + gateway). Internal DNS server at 10.0.1.253.,"PC> ipconfig /all:
+  IP Address: 10.0.1.50
+  Subnet Mask: 255.255.255.0
+  Default Gateway: 10.0.1.1
+  DNS Server: 10.0.1.1
+
+show run | section dhcp:
+ip dhcp pool LAN_POOL
+ network 10.0.1.0 255.255.255.0
+ default-router 10.0.1.1
+ dns-server 10.0.1.1
+
+PC> ping 10.0.1.253:
+Success rate is 100 percent",DHCP pool has DNS server set to 10.0.1.1 (the router) instead of 10.0.1.253 (the actual DNS server). Router is not running DNS service.,Layer 7,DNS,Medium
+CASE-018,"Port security violation on Switch1 Fa0/1. PC1 was moved from Fa0/1 to Fa0/2, and a new PC was connected to Fa0/1. Fa0/1 is now err-disabled.",Switch1 with port security enabled on Fa0/1. Sticky MAC learning configured. Max MAC addresses: 1.,"show port-security interface Fa0/1:
+Port Security: Enabled
+Port Status: Secure-shutdown
+Violation Mode: Shutdown
+Maximum MAC Addresses: 1
+Total MAC Addresses: 1
+Sticky MAC Addresses: 1
+Last Source Address: 00AA.BB11.2233
+Security Violation Count: 1
+
+show interfaces Fa0/1:
+Fa0/1 is down (err-disabled)
+  Reason: psecure-violation",Port security violation — new PC MAC address differs from sticky learned MAC. Port went to err-disabled state. Need to clear sticky MAC and reset port.,Layer 2,Port Security,Medium
+CASE-019,EIGRP neighbors are not forming between Router1 and Router2 on the 10.0.0.0/24 segment. Both routers show no EIGRP neighbors.,Router1 (Gi0/0: 10.0.0.1/24) and Router2 (Gi0/0: 10.0.0.2/24) directly connected. Both running EIGRP.,"Router1# show ip eigrp neighbors:
+(empty)
+
+Router1# show run | section eigrp:
+router eigrp 100
+ network 10.0.0.0 0.0.0.255
+
+Router2# show run | section eigrp:
+router eigrp 200
+ network 10.0.0.0 0.0.0.255
+
+Router1# show ip protocols:
+Routing Protocol is ""eigrp 100""
+  AS: 100
+  K-values: K1=1, K2=0, K3=1, K4=0, K5=0","EIGRP AS number mismatch. Router1 uses AS 100, Router2 uses AS 200. Both must use the same autonomous system number.",Layer 3,Routing (EIGRP),High
+CASE-020,PC in VLAN 10 can reach internet but gets very slow speeds. Duplex mismatch suspected between PC switch port and uplink.,PC → Switch Fa0/1 → Gi0/1 (trunk) → Router. Speed negotiation issues suspected.,"show interfaces Fa0/1:
+Fa0/1 is up, line protocol is up
+  Full-duplex, 100Mb/s
+  Input errors: 0, CRC: 0, frame: 0
+  Output errors: 0, collisions: 0, late collisions: 0
+
+show interfaces Gi0/1:
+Gi0/1 is up, line protocol is up
+  Half-duplex, 1000Mb/s
+  Input errors: 1523, CRC: 0, frame: 0
+  Output errors: 245, collisions: 3420, late collisions: 1893",Duplex mismatch on Gi0/1 trunk port — set to half-duplex causing collisions and late collisions. Should be full-duplex. High collision count confirms the mismatch.,Layer 1,Interface Configuration,Medium
+CASE-021,"NAT is configured and internal hosts can reach the internet, but external hosts cannot reach the internal web server 192.168.1.100 via public IP 203.0.113.10.","Router1 NAT: inside 192.168.1.0/24, outside 203.0.113.0/24. Static NAT should map 203.0.113.10 → 192.168.1.100.","show ip nat translations:
+Pro Inside global    Inside local     Outside local    Outside global
+--- 203.0.113.2      192.168.1.1      ---              ---
+
+show run | section nat:
+ip nat inside source list 1 interface Gi0/1 overload
+access-list 1 permit 192.168.1.0 0.0.0.255
+interface Gi0/0
+ ip nat inside
+interface Gi0/1
+ ip nat outside",No static NAT entry for the web server. Missing 'ip nat inside source static 192.168.1.100 203.0.113.10' to allow inbound connections to the web server.,Layer 3,NAT,High
+CASE-022,STP is causing a port to be in blocking state that should be forwarding. VLAN 10 traffic takes a suboptimal path through the network.,Three switches in a triangle: SW1 ↔ SW2 ↔ SW3 ↔ SW1. SW1 should be root bridge for VLAN 10 but SW3 is elected root.,"SW1# show spanning-tree vlan 10:
+VLAN0010
+  Root ID    Priority  32778
+             Address   00AA.BB33.0001
+  Bridge ID  Priority  32778
+             Address   00AA.BB11.0001
+  Interface  Role  Sts   Cost
+  Fa0/1      Root  FWD   19
+  Fa0/2      Altn  BLK   19
+
+SW3# show spanning-tree vlan 10:
+VLAN0010
+  Root ID    Priority  32778
+             Address   00AA.BB33.0001
+  Bridge ID  Priority  32778
+             Address   00AA.BB33.0001
+             This bridge is the root",Wrong root bridge elected. SW3 became root due to lowest MAC address. SW1 should be root — needs lower priority: 'spanning-tree vlan 10 priority 4096'.,Layer 2,STP,Medium
+CASE-023,EtherChannel between Switch1 and Switch2 is not forming. Individual links are up but channel is down.,Switch1 Fa0/1-2 ↔ Fa0/1-2 Switch2. PAgP EtherChannel configured.,"Switch1# show etherchannel summary:
+Group  Port-channel  Protocol    Ports
+1      Po1(SD)       PAgP        Fa0/1(I) Fa0/2(I)
+
+Switch1# show run | section channel:
+interface Fa0/1
+ channel-group 1 mode desirable
+interface Fa0/2
+ channel-group 1 mode desirable
+
+Switch2# show run | section channel:
+interface Fa0/1
+ channel-group 1 mode on
+interface Fa0/2
+ channel-group 1 mode on",Channel mode mismatch. Switch1 uses PAgP 'desirable' but Switch2 uses 'on' (static). 'on' does not negotiate with PAgP. Both sides must use PAgP (desirable/auto) or both use 'on'.,Layer 2,EtherChannel,High
+CASE-024,ACL permits HTTP traffic but web server is still unreachable from external network. Ping works fine.,External PC → Router1 (ACL on Gi0/1 inbound) → Web Server 192.168.1.100.,"show access-lists:
+Extended IP access list WEB_ACCESS
+  10 permit tcp any host 192.168.1.100 eq 80
+  20 deny ip any any
+
+show run interface Gi0/1:
+interface GigabitEthernet0/1
+ ip address 203.0.113.1 255.255.255.0
+ ip access-group WEB_ACCESS out",ACL applied in wrong direction. WEB_ACCESS is applied 'out' on Gi0/1 (external) but should be applied 'in' to filter incoming traffic. Or should be applied inbound on the internal interface.,Layer 4,ACL,High
+CASE-025,IPv6 hosts on the same LAN cannot communicate. Both have link-local and global unicast addresses configured. Router advertisements are working.,"Two PCs on same switch, same VLAN. IPv6 enabled. Router sending RAs.","PC1> ipv6 config:
+  Link-local: FE80::1
+  Global: 2001:DB8:1::10/64
+  Gateway: FE80::ROUTER
+
+PC2> ipv6 config:
+  Link-local: FE80::2
+  Global: 2001:DB8:2::20/64
+  Gateway: FE80::ROUTER
+
+PC1> ping 2001:DB8:2::20:
+Destination unreachable",IPv6 subnet mismatch. PC1 is in 2001:DB8:1::/64 and PC2 is in 2001:DB8:2::/64. They are on different subnets despite being on the same physical LAN. Need same prefix on both.,Layer 3,IPv6,Medium
+CASE-026,HSRP standby router is not taking over when the active router goes down. Both routers are in HSRP group 1.,"Router1 (priority 110, active) and Router2 (priority 100, standby) sharing virtual IP 192.168.1.1 for VLAN 10 gateway.","Router1# show standby:
+Gi0/0 - Group 1
+  State is Active
+  Virtual IP address is 192.168.1.1
+  Priority 110
+  Preempt enabled
+
+Router2# show standby:
+Gi0/0 - Group 1
+  State is Init
+  Virtual IP address is 192.168.1.2
+  Priority 100
+  Preempt disabled",Router2 HSRP virtual IP is wrong — set to 192.168.1.2 instead of 192.168.1.1. Both routers in HSRP group must share the same virtual IP address.,Layer 3,FHRP (HSRP),High
+CASE-027,Users in VLAN 10 report intermittent connectivity. Some hosts get duplicate IP addresses. Two devices have 192.168.10.50.,DHCP server on Router1 for VLAN 10 (192.168.10.0/24). A rogue device was manually configured with a static IP in the DHCP range.,"show ip dhcp binding:
+IP address     Client-ID        Lease expiration
+192.168.10.50  00AA.1122.3344   Aug 29 2026
+
+show ip dhcp conflict:
+IP address   Detection method
+192.168.10.50  Gratuitous ARP
+
+show ip dhcp pool:
+Pool LAN:
+  Excluded: 192.168.10.1-192.168.10.10",Duplicate IP conflict. A device with static IP 192.168.10.50 conflicts with a DHCP lease. The static IP 192.168.10.50 is within the DHCP range and not excluded.,Layer 3,DHCP,High
+CASE-028,SNMP monitoring server cannot poll switch for interface statistics. SNMP community string was recently changed.,Monitoring server (192.168.1.200) → Switch1. SNMP v2c configured.,"show snmp community:
+Community name: NEWSTRING
+  Access: RO
+  ACL: 10
+
+show access-list 10:
+Standard IP access list 10
+  10 permit 192.168.1.100
+
+show snmp host:
+  192.168.1.200, community: OLDSTRING, type: trap","Two issues: (1) SNMP ACL 10 permits only 192.168.1.100, not the monitoring server 192.168.1.200. (2) SNMP trap host still uses old community string 'OLDSTRING'.",Layer 7,Network Management,Low
+CASE-029,Wireless clients can associate to the access point but get no IP address. Wired clients on the same VLAN work fine.,AP connected to Switch1 Fa0/10. VLAN 10 for wireless. DHCP from Router1. AP mode: autonomous.,"show interfaces Fa0/10:
+Fa0/10 is up, line protocol is up
+  Switchport mode: access
+  Access VLAN: 1
+
+show vlan brief:
+1    default    active   Fa0/10
+10   Wireless   active   Fa0/11-20
+
+show ip dhcp binding:
+(multiple bindings for 192.168.10.x hosts on wired ports)",AP switch port Fa0/10 is in VLAN 1 (default) instead of VLAN 10 (Wireless). Wireless clients are in wrong VLAN and can't reach DHCP server for VLAN 10.,Layer 2,Wireless,High
+CASE-030,Router1 CPU usage is at 98%. Network is extremely slow. Router processes show high interrupt usage.,Router1 is core router with 4 interfaces. Recently added a new ACL for logging.,"show processes cpu sorted:
+CPU utilization five seconds: 98%
+  PID   Runtime   Process
+  152   89124     IP Input
+  48    5422      ARP Input
+
+show access-lists:
+Extended IP access list 150
+  10 permit ip any any log
+  20 deny ip any any log
+
+show interfaces:
+Gi0/0: 45000 packets input, 0 drops
+Gi0/1: 52000 packets input, 0 drops",ACL with 'log' keyword on every entry is causing excessive CPU usage. The 'permit ip any any log' matches ALL traffic and generates log messages for every packet.,Layer 3,ACL,Critical
+CASE-031,Branch office router cannot establish GRE tunnel with headquarters. Tunnel interface shows up/down.,HQ Router (tunnel source: 203.0.113.1) ↔ Internet ↔ Branch Router (tunnel source: 198.51.100.1). GRE tunnel configured.,"Branch# show interfaces Tunnel0:
+Tunnel0 is up, line protocol is down
+  Internet address is 10.10.10.2/30
+  Tunnel source 198.51.100.1, destination 203.0.113.1
+  Tunnel protocol GRE
+
+Branch# show ip route:
+C 198.51.100.0/24 is directly connected, Gi0/1
+S 0.0.0.0/0 [1/0] via 198.51.100.254
+
+Branch# ping 203.0.113.1:
+Success rate is 0 percent
+
+HQ# show run interface Tunnel0:
+interface Tunnel0
+ ip address 10.10.10.1 255.255.255.252
+ tunnel source 203.0.113.1
+ tunnel destination 198.51.100.2","Tunnel destination mismatch. HQ tunnel destination is 198.51.100.2 but Branch router's actual IP is 198.51.100.1. Also, Branch cannot ping HQ — check routing/firewall.",Layer 3,VPN/Tunneling,High
+CASE-032,DHCP snooping is dropping legitimate DHCP offers. Clients cannot get IP addresses after enabling DHCP snooping on the switch.,Switch1 with DHCP snooping enabled. Router1 (DHCP server) connected on Gi0/1. PCs on Fa0/1-10.,"show ip dhcp snooping:
+DHCP snooping is enabled
+DHCP snooping is configured on following VLANs: 10
+
+show ip dhcp snooping binding:
+(empty)
+
+show interfaces Gi0/1:
+Gi0/1 is up, line protocol is up
+  Trust: untrusted
+
+show log:
+%DHCP_SNOOPING-5-DHCP_SNOOPING_UNTRUSTED_PORT: DHCP offer dropped on untrusted port Gi0/1",DHCP server uplink port Gi0/1 is untrusted. DHCP snooping drops DHCP offers on untrusted ports. Need 'ip dhcp snooping trust' on Gi0/1.,Layer 2,DHCP Snooping,High
+CASE-033,BGP session between Router1 and ISP router stays in Active state and never establishes.,"Router1 (AS 65001, 203.0.113.2/30) ↔ ISP (AS 65000, 203.0.113.1/30). eBGP peering.","Router1# show ip bgp summary:
+Neighbor        V  AS    MsgRcvd MsgSent State
+203.0.113.1     4  65000 0       0       Active
+
+Router1# show run | section bgp:
+router bgp 65001
+ neighbor 203.0.113.1 remote-as 65000
+ neighbor 203.0.113.1 update-source Loopback0
+
+Router1# show interfaces Loopback0:
+Loopback0 is up, line protocol is up
+  Internet address is 1.1.1.1/32",BGP update-source is set to Loopback0 (1.1.1.1) but ISP expects connection from 203.0.113.2 (directly connected). Remove 'update-source Loopback0' for eBGP or ensure ISP peers with loopback.,Layer 3,Routing (BGP),High
+CASE-034,NTP synchronization is failing. Router clock shows wrong time. NTP server is reachable via ping.,Router1 → NTP server 10.0.1.253. Router should sync time for logging and certificates.,"show ntp status:
+Clock is unsynchronized, stratum 16, no reference clock
+
+show ntp associations:
+  address      ref clock     st  when  poll  reach  delay  offset  disp
+~10.0.1.253   .INIT.         16  -     64    0      0.00   0.00    15937
+
+show access-list 50:
+Standard IP access list 50
+  10 deny 10.0.1.0 0.0.0.255
+
+show run | include ntp:
+ntp server 10.0.1.253
+ntp access-group peer 50",NTP access-group references ACL 50 which denies the 10.0.1.0/24 network — blocking the NTP server (10.0.1.253). ACL must permit the NTP server IP.,Layer 7,Network Management,Low
+CASE-035,"After configuring VTP, new VLANs created on VTP server switch are not propagating to client switches.",SW1 (VTP server) ↔ trunk ↔ SW2 (VTP client) ↔ trunk ↔ SW3 (VTP client). VTP domain: CORP.,"SW1# show vtp status:
+VTP Version: 2
+VTP Domain Name: CORP
+VTP Operating Mode: Server
+VTP Password: Set
+Configuration Revision: 15
+
+SW2# show vtp status:
+VTP Version: 2
+VTP Domain Name: CORP
+VTP Operating Mode: Client
+VTP Password: Not Set
+Configuration Revision: 3
+
+SW1# show vlan brief:
+10  Sales    active
+20  HR       active
+30  IT       active
+
+SW2# show vlan brief:
+10  Sales    active",VTP password mismatch. SW1 has VTP password set but SW2 does not. VTP updates are rejected when passwords don't match. Set same password on all switches.,Layer 2,VTP,Medium

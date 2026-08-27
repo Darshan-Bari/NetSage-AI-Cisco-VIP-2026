@@ -1,0 +1,135 @@
+[
+  {
+    "case_id": "CASE-006",
+    "ai_diagnosis": {
+      "root_cause": "VLAN not allowed on trunk link, preventing inter-VLAN communication.",
+      "confidence": "high",
+      "osi_layer": "Layer 2",
+      "concept_tag": "Trunk Configuration"
+    },
+    "human_correction": {
+      "root_cause": "Subinterface Gi0/0.20 has wrong VLAN encapsulation — set to VLAN 10 instead of VLAN 20. This is an encapsulation configuration error, not a trunk allowed VLAN issue.",
+      "confidence": "high",
+      "osi_layer": "Layer 2",
+      "concept_tag": "Inter-VLAN Routing"
+    },
+    "reason": "The AI incorrectly identified this as a trunk allowed VLAN issue. The actual problem is the router subinterface encapsulation tag pointing to the wrong VLAN ID. The trunk is correctly passing VLANs 10 and 20, but the router's subinterface for VLAN 20 is tagged with VLAN 10 encapsulation, causing both subinterfaces to receive VLAN 10 traffic only.",
+    "reviewer": "Network Engineer",
+    "review_date": "2026-08-15",
+    "status": "Edited"
+  },
+  {
+    "case_id": "CASE-012",
+    "ai_diagnosis": {
+      "root_cause": "ACL is blocking legitimate traffic between subnets.",
+      "confidence": "medium",
+      "osi_layer": "Layer 4",
+      "concept_tag": "ACL"
+    },
+    "human_correction": {
+      "root_cause": "ACL 101 explicitly denies ALL traffic from VLAN 20 to VLAN 10, applied inbound on VLAN 20 subinterface. The AI's diagnosis was correct but too vague — the specific ACL number, direction, and interface should be called out. Also, the engineer noted this ACL may have been intentional but undocumented.",
+      "confidence": "high",
+      "osi_layer": "Layer 3/4",
+      "concept_tag": "ACL"
+    },
+    "reason": "The AI provided a generic 'ACL blocking' diagnosis without specifying which ACL, on which interface, in which direction. A junior engineer needs specific details to troubleshoot effectively. The AI also missed that this could be an intentional security policy rather than a misconfiguration.",
+    "reviewer": "Network Engineer",
+    "review_date": "2026-08-16",
+    "status": "Edited"
+  },
+  {
+    "case_id": "CASE-016",
+    "ai_diagnosis": {
+      "root_cause": "No ACL configured to restrict guest VLAN access.",
+      "confidence": "medium",
+      "osi_layer": "Layer 3",
+      "concept_tag": "ACL"
+    },
+    "human_correction": {
+      "root_cause": "Guest Wi-Fi isolation failure — this is fundamentally a wireless security architecture issue, not just a missing ACL. The solution should include VLAN isolation, ACL rules, and potentially private VLAN configuration. The severity should be elevated to Critical because this is a security breach allowing guest users to access internal resources.",
+      "confidence": "high",
+      "osi_layer": "Layer 3",
+      "concept_tag": "Wireless Security"
+    },
+    "reason": "The AI classified this as a simple ACL issue but missed the broader security implications. Guest network isolation requires a defense-in-depth approach: VLAN segmentation, ACLs, and potentially private VLANs or wireless controller policies. The AI also rated severity too low for what is essentially an active security breach.",
+    "reviewer": "Network Engineer",
+    "review_date": "2026-08-17",
+    "status": "Edited"
+  },
+  {
+    "case_id": "CASE-022",
+    "ai_diagnosis": {
+      "root_cause": "Suboptimal STP root bridge causing traffic to take longer paths.",
+      "confidence": "medium",
+      "osi_layer": "Layer 2",
+      "concept_tag": "STP"
+    },
+    "human_correction": {
+      "root_cause": "STP root bridge election is based on lowest bridge ID (priority + MAC). SW3 won the election with default priority because all switches had the same priority (32778) and SW3 had the lowest MAC address. The fix is to explicitly set SW1 as root with a lower priority value, not just to note that the root is 'suboptimal'.",
+      "confidence": "high",
+      "osi_layer": "Layer 2",
+      "concept_tag": "STP"
+    },
+    "reason": "The AI's diagnosis was directionally correct but lacked depth. It didn't explain WHY SW3 became root (lowest MAC with same default priority), and the fix steps should specify the exact command ('spanning-tree vlan 10 priority 4096' or 'spanning-tree vlan 10 root primary'). Junior engineers need to understand the election mechanism.",
+    "reviewer": "Network Engineer",
+    "review_date": "2026-08-18",
+    "status": "Edited"
+  },
+  {
+    "case_id": "CASE-020",
+    "ai_diagnosis": {
+      "root_cause": "Duplex mismatch causing collisions and degraded performance.",
+      "confidence": "medium",
+      "osi_layer": "Layer 1",
+      "concept_tag": "Interface Configuration"
+    },
+    "human_correction": {
+      "root_cause": "The AI correctly identified duplex mismatch but pointed to the wrong interface. The issue is specifically on Gi0/1 (trunk port) which is set to half-duplex with 3420 collisions and 1893 late collisions. The PC-facing port Fa0/1 is correctly set to full-duplex. Late collisions specifically indicate a duplex mismatch (not just a busy network).",
+      "confidence": "high",
+      "osi_layer": "Layer 1",
+      "concept_tag": "Interface Configuration"
+    },
+    "reason": "The AI identified the correct concept (duplex mismatch) but its evidence extraction wasn't specific enough. It should have highlighted the Gi0/1 port as the problematic one (half-duplex with high late collision count) versus Fa0/1 which is fine. Late collisions are the key indicator that differentiates duplex mismatch from a simply busy network segment.",
+    "reviewer": "Network Engineer",
+    "review_date": "2026-08-19",
+    "status": "Edited"
+  },
+  {
+    "case_id": "CASE-015",
+    "ai_diagnosis": {
+      "root_cause": "Static route points to incorrect or unreachable next-hop address.",
+      "confidence": "high",
+      "osi_layer": "Layer 3",
+      "concept_tag": "Static Routing"
+    },
+    "human_correction": {
+      "root_cause": "Diagnosis accepted. The static route to 172.16.0.0/16 uses next-hop 10.0.0.3 but the /30 subnet only has two usable addresses: 10.0.0.1 (Router1) and 10.0.0.2 (Router2). The correct next-hop should be 10.0.0.2.",
+      "confidence": "high",
+      "osi_layer": "Layer 3",
+      "concept_tag": "Static Routing"
+    },
+    "reason": "AI diagnosis was accurate. Accepted with minor addition: the human reviewer added the explanation about /30 subnet addressing to help junior engineers understand why .3 is invalid in a /30 network (network: .0, host1: .1, host2: .2, broadcast: .3).",
+    "reviewer": "Network Engineer",
+    "review_date": "2026-08-20",
+    "status": "Accepted"
+  },
+  {
+    "case_id": "CASE-030",
+    "ai_diagnosis": {
+      "root_cause": "Excessive CPU usage — likely caused by logging or process storm.",
+      "confidence": "medium",
+      "osi_layer": "Layer 3",
+      "concept_tag": "Performance"
+    },
+    "human_correction": {
+      "root_cause": "REJECTED — The AI's generic 'logging or process storm' diagnosis is too vague. The specific root cause is ACL 150 with 'permit ip any any log' matching ALL traffic and generating syslog messages for every single packet. The 'IP Input' process consuming 89124ms runtime confirms packet-level processing overhead. This is a Critical severity issue.",
+      "confidence": "high",
+      "osi_layer": "Layer 3",
+      "concept_tag": "ACL"
+    },
+    "reason": "The AI failed to connect the high CPU usage with the specific ACL entry 'permit ip any any log'. While it mentioned 'logging' as a possible cause, it didn't identify the exact ACL rule. The concept should be 'ACL' not just 'Performance'. A junior engineer following the AI's advice might waste time looking at debug commands or other logging mechanisms instead of checking the ACL.",
+    "reviewer": "Network Engineer",
+    "review_date": "2026-08-21",
+    "status": "Rejected"
+  }
+]
