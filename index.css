@@ -1308,3 +1308,16 @@ body::before {
   align-items: center;
   justify-content: center;
 }
+
+/* ─── File Buttons ───────────────────────────────────────────── */
+.file-btn {
+  transition: all var(--transition-fast);
+  cursor: pointer;
+  display: inline-block;
+}
+.file-btn:hover {
+  filter: brightness(1.2);
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+}
+

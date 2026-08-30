@@ -11,6 +11,29 @@ let reviews = {};         // { caseId: { status, notes, date } }
 let responsibleAILog = [];
 let charts = {};
 
+function getCaseFiles(caseId) {
+  const fileMap = {
+    "CASE-001": { md: "CASE-001_intervlan_routing.md", pkt: "CASE-001_intervlan_routing.pkt" },
+    "CASE-002": { md: "CASE-002_interface_shutdown.md", pkt: "CASE-002_interface_shutdown.pkt" },
+    "CASE-003": { md: "CASE-003_dhcp_exclusion.md", pkt: "CASE-003_dhcp_exclusion.pkt" },
+    "CASE-005": { md: "CASE-005_nat_missing_inside.md", pkt: null },
+    "CASE-006": { md: "CASE-006_ros_vlan_mismatch.md", pkt: "case-6.pkt" },
+    "CASE-008": { md: "CASE-008_dhcp_helper.md", pkt: "case-8.pkt" },
+    "CASE-011": { md: "CASE-011_native_vlan_mismatch.md", pkt: "case-11.pkt" },
+    "CASE-013": { md: "CASE-013_encapsulation_mismatch.md", pkt: "case-13.pkt" },
+    "CASE-014": { md: "CASE-014_ospf_area_mismatch.md", pkt: "case-14.pkt" },
+    "CASE-018": { md: "CASE-018_port_security.md", pkt: "case-18.pkt" },
+    "CASE-019": { md: "CASE-019_eigrp_as_mismatch.md", pkt: null },
+    "CASE-022": { md: "CASE-022_stp_root_bridge.md", pkt: null },
+    "CASE-023": { md: "CASE-023_etherchannel_mismatch.md", pkt: null },
+    "CASE-024": { md: "CASE-024_acl_wrong_direction.md", pkt: "CASE-024_acl_wrong_direction.pkt" },
+    "CASE-032": { md: "CASE-032_dhcp_snooping_trust.md", pkt: "CASE-032_dhcp_snooping_trust.pkt" }
+  };
+  return fileMap[caseId] || { md: null, pkt: null };
+}
+
+
+
 // ─── Fault Pattern Knowledge Base (JS port of Python AI engine) ──
 const FAULT_PATTERNS = {
   interface_down: {
@@ -761,9 +784,15 @@ function renderCases() {
           </div>
         </div>
         <p class="case-symptom">${c.symptom}</p>
-        <div class="case-tags">
-          <span class="case-tag layer-tag">${c.osi_layer}</span>
-          <span class="case-tag concept-tag">${c.concept_tag}</span>
+        <div class="case-tags" style="display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <span class="case-tag layer-tag">${c.osi_layer}</span>
+            <span class="case-tag concept-tag">${c.concept_tag}</span>
+          </div>
+          <div style="display:flex; gap: 4px;">
+            ${getCaseFiles(c.case_id).md ? `<a href="pkt-labs/${getCaseFiles(c.case_id).md}" target="_blank" title="View Markdown" onclick="event.stopPropagation()" style="text-decoration:none; font-size:1.1rem;">📄</a>` : ''}
+            ${getCaseFiles(c.case_id).pkt ? `<a href="pkt-labs/${getCaseFiles(c.case_id).pkt}" download="${getCaseFiles(c.case_id).pkt}" title="Download Packet Tracer file" onclick="event.stopPropagation()" style="text-decoration:none; font-size:1.1rem;">💾</a>` : ''}
+          </div>
         </div>
       </div>
     `;
@@ -800,6 +829,29 @@ function selectCase(caseId) {
   document.getElementById('diagLayerTag').textContent = selectedCase.osi_layer;
   document.getElementById('diagConceptTag').textContent = selectedCase.concept_tag;
   document.getElementById('diagExpectedFault').textContent = selectedCase.expected_fault;
+
+  // File links
+  const filesEl = document.getElementById('diagFiles');
+  filesEl.innerHTML = '';
+  if (getCaseFiles(selectedCase.case_id).md) {
+    const mdLink = document.createElement('a');
+    mdLink.href = `pkt-labs/${getCaseFiles(selectedCase.case_id).md}`;
+    mdLink.target = '_blank';
+    mdLink.className = 'file-btn';
+    mdLink.textContent = '📄 View .md';
+    mdLink.style.cssText = 'padding: 4px 8px; border-radius: 4px; background: rgba(59, 130, 246, 0.1); color: #3b82f6; text-decoration: none; font-size: 0.8rem; font-weight: 500; border: 1px solid rgba(59, 130, 246, 0.2);';
+    filesEl.appendChild(mdLink);
+  }
+  if (getCaseFiles(selectedCase.case_id).pkt) {
+    const pktLink = document.createElement('a');
+    pktLink.href = `pkt-labs/${getCaseFiles(selectedCase.case_id).pkt}`;
+    pktLink.target = '_blank';
+    pktLink.download = getCaseFiles(selectedCase.case_id).pkt;
+    pktLink.className = 'file-btn';
+    pktLink.textContent = '💾 Download .pkt';
+    pktLink.style.cssText = 'padding: 4px 8px; border-radius: 4px; background: rgba(16, 185, 129, 0.1); color: #10b981; text-decoration: none; font-size: 0.8rem; font-weight: 500; border: 1px solid rgba(16, 185, 129, 0.2); margin-left: 8px;';
+    filesEl.appendChild(pktLink);
+  }
 
   // Severity
   const sevEl = document.getElementById('diagSeverity');
